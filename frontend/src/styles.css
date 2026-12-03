@@ -826,3 +826,7 @@ html[data-theme="dark"] body:not(:has(.admin-shell)){background:linear-gradient(
 @media (max-width:760px){.cust-tiles{grid-template-columns:1fr 1fr}.cust-panels{grid-template-columns:1fr}}
 .cust-panel h3 small{font-family:inherit}
 @media (max-width:760px){.cust-tiles>div:last-child{grid-column:1/-1}}
+
+/* Thông báo ngừng kinh doanh */
+.closed-notice{position:relative}.closed-notice h2{margin:0 0 14px}.closed-notice>p:not(.eyebrow){color:var(--muted);line-height:1.8;margin:0 0 24px}.closed-notice-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.closed-notice .detail-close{position:absolute;top:14px;right:14px}
+.notice-strip{background:var(--red);color:#fff;overflow:hidden;white-space:nowrap;font-size:12px;font-weight:800;letter-spacing:.05em;padding:9px 0;position:relative;z-index:3}.notice-strip-track{display:inline-flex;animation:hamlay-notice-marquee 38s linear infinite}.notice-strip-group{display:inline-flex;gap:48px;padding-right:48px}.notice-strip:hover .notice-strip-track{animation-play-state:paused}@keyframes hamlay-notice-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media(max-width:700px){.notice-strip{font-size:11px;padding:8px 0}}@media(prefers-reduced-motion:reduce){.notice-strip-track{animation:none}}

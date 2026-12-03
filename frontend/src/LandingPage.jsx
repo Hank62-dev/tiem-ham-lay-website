@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowDown, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eye, Facebook, Gift, Globe, Heart, Instagram, Mail, Menu, Minus, Music2, Plus, RotateCcw, Send, ShieldCheck, ShoppingBag, Sparkles, Target, Trash2, Truck, Volume2, VolumeX, Wallet, X } from 'lucide-react';
 import { PullCord } from 'pullcord';
@@ -49,6 +49,12 @@ const FALLBACK_PRODUCTS = GROUPS.flatMap((group) => group.items.map(([name, desc
 })));
 // The theme pull cord (light / dark) is switched off for now; flip this to bring it back. While off, the site always stays light.
 const THEME_CORD = false;
+// Website đã ngừng kinh doanh: chỉ còn dùng cho mục đích học thuật.
+// Đổi về false để mở lại giỏ hàng / đặt hàng.
+const ORDERS_CLOSED = true;
+const FANPAGE_URL = 'https://www.facebook.com/profile.php?id=61594678790020';
+const CLOSED_NOTICE_KEY = 'hamlay-closed-notice';
+const NOTICE_ITEMS = ['Website chỉ phục vụ mục đích học thuật', 'Sản phẩm hiển thị chỉ mang tính minh họa', 'Không áp dụng cho giao dịch thực tế', 'Tiệm Ham Lầy đã ngừng hoạt động kinh doanh'];
 const money = (value) => `${new Intl.NumberFormat('vi-VN').format(value)}đ`;
 const totalOf = (items) => items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 const readCart = () => { try { return JSON.parse(localStorage.getItem('hamlay-cart') || '[]'); } catch { return []; } };
@@ -233,10 +239,19 @@ function usePointerParallax() {
   return ref;
 }
 
+function NoticeStrip() {
+  return <div className="notice-strip" role="note" aria-label="Website chỉ phục vụ mục đích học thuật, không áp dụng giao dịch thực tế"><div className="notice-strip-track" aria-hidden="true">{[0, 1].map((copy) => <span className="notice-strip-group" key={copy}>{NOTICE_ITEMS.map((text) => <span key={text}>✦ {text}</span>)}</span>)}</div></div>;
+}
+
+function ClosedNotice({ onClose }) {
+  useEffect(() => { const onKey = (event) => { if (event.key === 'Escape') onClose(); }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, [onClose]);
+  return <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><motion.div className="success-modal closed-notice" role="dialog" aria-modal="true" aria-labelledby="closed-notice-title" initial={{ opacity: 0, scale: .94 }} animate={{ opacity: 1, scale: 1 }}><button className="detail-close" onClick={onClose} aria-label="Đóng thông báo"><X /></button><p className="eyebrow">THÔNG BÁO</p><h2 id="closed-notice-title">Kính gửi <em>Quý khách</em></h2><p>Chúng tôi đã chính thức ngừng hoạt động kinh doanh. Website hiện chỉ được sử dụng cho mục đích học thuật, toàn bộ sản phẩm hiển thị chỉ mang tính chất minh họa và không áp dụng cho giao dịch thực tế. Quý khách vui lòng liên hệ fanpage để biết thêm thông tin chi tiết.</p><div className="closed-notice-actions"><a className="button button-red" href={FANPAGE_URL} target="_blank" rel="noreferrer"><Facebook size={16} /> Liên hệ fanpage</a><button className="button button-blue" onClick={onClose}>Tôi đã hiểu</button></div></motion.div></motion.div>;
+}
+
 function Navigation({ count, onCart }) {
   const [open, setOpen] = useState(false);
   const links = [['Về tiệm', '#story'], ['Sản phẩm', '#products'], ['Tặng quà', '#gift'], ['Chính sách', '#policy'], ['Liên hệ', '#contact']];
-  return <header className="site-nav"><a className="wordmark wordmark-logo nav-logo-out" href="#top" onClick={() => setOpen(false)} aria-label="Tiệm ham lầy"><img src="/brand/logo.png" alt="Tiệm ham lầy" /></a><div className="container nav-inner"><nav className={`nav-links ${open ? 'is-open' : ''}`}>{links.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}<a className="nav-instagram" href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={15} /> Instagram</a></nav><button className="nav-cart" onClick={onCart} aria-label={`Mở giỏ hàng, ${count} sản phẩm`}><ShoppingBag size={18} /><span>{count}</span></button><button className="nav-menu" onClick={() => setOpen((value) => !value)} aria-label="Mở menu">{open ? <X size={21} /> : <Menu size={21} />}</button></div></header>;
+  return <header className="site-nav"><a className="wordmark wordmark-logo nav-logo-out" href="#top" onClick={() => setOpen(false)} aria-label="Tiệm ham lầy"><img src="/brand/logo.png" alt="Tiệm ham lầy" /></a><div className="container nav-inner"><nav className={`nav-links ${open ? 'is-open' : ''}`}>{links.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}<a className="nav-instagram" href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={15} /> Instagram</a></nav>{!ORDERS_CLOSED && <button className="nav-cart" onClick={onCart} aria-label={`Mở giỏ hàng, ${count} sản phẩm`}><ShoppingBag size={18} /><span>{count}</span></button>}<button className="nav-menu" onClick={() => setOpen((value) => !value)} aria-label="Mở menu">{open ? <X size={21} /> : <Menu size={21} />}</button></div></header>;
 }
 
 function Hero({ onExplore, total }) {
@@ -452,12 +467,15 @@ function InstagramToast({ items, onClose }) {
 
 export default function LandingPage() {
   const [dark, setDark] = useState(() => THEME_CORD && localStorage.getItem('hamlay-theme') === 'dark'); const [products, setProducts] = useState(FALLBACK_PRODUCTS); const [cart, setCart] = useState(readCart); const [drawer, setDrawer] = useState(false); const [detail, setDetail] = useState(null); const [orderOpen, setOrderOpen] = useState(false); const [success, setSuccess] = useState(null); const [insta, setInsta] = useState(null);
+  const [notice, setNotice] = useState(() => { if (!ORDERS_CLOSED) return false; try { return sessionStorage.getItem(CLOSED_NOTICE_KEY) !== 'seen'; } catch { return true; } });
+  const showNotice = () => setNotice(true);
+  const closeNotice = useCallback(() => { try { sessionStorage.setItem(CLOSED_NOTICE_KEY, 'seen'); } catch { /* ignore */ } setNotice(false); }, []);
   useEffect(() => { fetchProducts().then((data) => { if (Array.isArray(data) && data.length) setProducts(data); }).catch(() => {}); }, []);
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; localStorage.setItem('hamlay-theme', dark ? 'dark' : 'light'); return () => { delete document.documentElement.dataset.theme; }; }, [dark]);
   useEffect(() => { localStorage.setItem('hamlay-cart', JSON.stringify(cart)); }, [cart]);
-  const add = (product, quantity = 1) => { setCart((current) => { const found = current.find((item) => item.id === product.id); return found ? current.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + quantity } : item) : [...current, { ...product, quantity }]; }); setDrawer(true); };
-  const openInstagram = (items) => { const message = items.map((item) => `Tui muốn đặt ${item.name} × ${item.quantity || 1}, tư vấn giúp mình nhé`).join('\n'); navigator.clipboard?.writeText(message).catch(() => {}); window.open(INSTAGRAM_URL, '_blank', 'noopener,noreferrer'); setInsta(items); };
+  const add = (product, quantity = 1) => { if (ORDERS_CLOSED) { setDetail(null); showNotice(); return; } setCart((current) => { const found = current.find((item) => item.id === product.id); return found ? current.map((item) => item.id === product.id ? { ...item, quantity: item.quantity + quantity } : item) : [...current, { ...product, quantity }]; }); setDrawer(true); };
+  const openInstagram = (items) => { if (ORDERS_CLOSED) { setDetail(null); showNotice(); return; } const message = items.map((item) => `Tui muốn đặt ${item.name} × ${item.quantity || 1}, tư vấn giúp mình nhé`).join('\n'); navigator.clipboard?.writeText(message).catch(() => {}); window.open(INSTAGRAM_URL, '_blank', 'noopener,noreferrer'); setInsta(items); };
   const count = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
   const jumpToProducts = () => document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' });
-  return <div className={`site-shell ${dark ? 'theme-dark' : ''} ${THEME_CORD ? 'has-cord' : ''}`}>{THEME_CORD && <><NightStars /><ThemePullCord dark={dark} onPull={() => setDark((value) => !value)} /></>}<CharmCursor /><AmbientMusic /><Navigation count={count} onCart={() => setDrawer(true)} /><main><Hero onExplore={jumpToProducts} total={products.length} /><Story /><Products products={products} onAdd={add} onOpen={setDetail} onInstagram={openInstagram} /><CharmLab products={products} onOpen={setDetail} /><GiftExperience onGift={jumpToProducts} /><HowToOrder /><GalleryContact /><ModelSection /><Policy /><Contact /></main><Footer /><AnimatePresence>{drawer && <CartDrawer items={cart} setItems={setCart} onCheckout={() => { setDrawer(false); setOrderOpen(true); }} onClose={() => setDrawer(false)} onInstagram={openInstagram} />}{detail && <ProductDetail product={detail} onClose={() => setDetail(null)} onAdd={add} onInstagram={openInstagram} />}{orderOpen && <OrderModal items={cart} onClose={() => setOrderOpen(false)} onSuccess={(result) => { setCart([]); setOrderOpen(false); setSuccess(result); }} />}{success && <SuccessModal result={success} onClose={() => setSuccess(null)} />}{insta && <InstagramToast items={insta} onClose={() => setInsta(null)} />}</AnimatePresence></div>;
+  return <div className={`site-shell ${dark ? 'theme-dark' : ''} ${THEME_CORD ? 'has-cord' : ''}`}>{THEME_CORD && <><NightStars /><ThemePullCord dark={dark} onPull={() => setDark((value) => !value)} /></>}<CharmCursor /><AmbientMusic />{ORDERS_CLOSED && <NoticeStrip />}<Navigation count={count} onCart={() => setDrawer(true)} /><main><Hero onExplore={jumpToProducts} total={products.length} /><Story /><Products products={products} onAdd={add} onOpen={setDetail} onInstagram={openInstagram} /><CharmLab products={products} onOpen={setDetail} /><GiftExperience onGift={jumpToProducts} /><HowToOrder /><GalleryContact /><ModelSection /><Policy /><Contact /></main><Footer /><AnimatePresence>{drawer && <CartDrawer items={cart} setItems={setCart} onCheckout={() => { setDrawer(false); setOrderOpen(true); }} onClose={() => setDrawer(false)} onInstagram={openInstagram} />}{detail && <ProductDetail product={detail} onClose={() => setDetail(null)} onAdd={add} onInstagram={openInstagram} />}{orderOpen && <OrderModal items={cart} onClose={() => setOrderOpen(false)} onSuccess={(result) => { setCart([]); setOrderOpen(false); setSuccess(result); }} />}{success && <SuccessModal result={success} onClose={() => setSuccess(null)} />}{insta && <InstagramToast items={insta} onClose={() => setInsta(null)} />}{notice && <ClosedNotice key="closed-notice" onClose={closeNotice} />}</AnimatePresence></div>;
 }
